@@ -113,7 +113,13 @@ export function fitFor(c: Charger, v: Model | null): Fit {
 export function usablePowerKW(c: Charger, v: Model): number {
   const p = plugsOf(c);
   const dcPlug = p.some((x) => (x === "ccs2" || x === "chademo" || x === "gbt" || x === "bharat_dc" || x === "leccs" || x === "ola") && v.plugs.includes(x));
-  const chargerKW = c.powerKW ?? (c.speed === "dc" ? 30 : c.speed === "ac" ? 7.4 : 3.3);
+  // Use the fastest gun this car can plug into, when the network tells us each gun's power.
+  const gunKW = Math.max(0, ...(c.guns ?? []).map((g) => {
+    const plug = plugsOf({ ...c, connectors: [g.type], guns: [] } as Charger)[0];
+    return g.kw && (!plug || v.plugs.includes(plug)) ? g.kw : 0;
+  }));
+  // Unknown DC power: most public DC fast chargers in India today are 50–60 kW, so assume 50.
+  const chargerKW = gunKW || c.powerKW || (c.speed === "dc" || c.speed === "dcac" ? 50 : c.speed === "ac" ? 7.4 : 3.3);
   if (dcPlug && v.maxDcKW > 0 && (c.speed === "dc" || c.speed === "dcac" || chargerKW > 22)) return Math.min(chargerKW, v.maxDcKW);
   return Math.min(chargerKW, v.maxAcKW || 3.3);
 }
@@ -125,7 +131,9 @@ export function chargeMinutes(c: Charger, v: Model, from = 0.2, to = 0.8): numbe
   const fast = Math.min(to, 0.8) - from;
   const slow = Math.max(0, to - Math.max(from, 0.8));
   const slowKW = Math.max(kw * 0.35, Math.min(kw, v.maxAcKW || kw)); // DC tapers hard above 80%
-  const hours = (Math.max(0, fast) * v.batteryKWh) / (kw * 0.75) + (slow * v.batteryKWh) / (slowKW * 0.9);
+  // Below 80% a DC session averages ~85% of its peak; AC runs close to its rating.
+  const avg = kw > 22 ? 0.85 : 0.92;
+  const hours = (Math.max(0, fast) * v.batteryKWh) / (kw * avg) + (slow * v.batteryKWh) / (slowKW * 0.9);
   return Math.round(hours * 60);
 }
 

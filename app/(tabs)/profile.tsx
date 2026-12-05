@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from "react";
+import { RELEASE_NOTE } from "../../lib/release";
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "../../components/SFIcon";
@@ -264,6 +265,7 @@ export default function You() {
           <Text style={{ color: t.bad, fontSize: 15 }}>Delete account</Text>
         </Pressable>
       </View>
+      <Text style={{ color: t.faint, fontSize: 11.5, textAlign: "center", marginTop: 18 }}>zingd · {RELEASE_NOTE}</Text>
     </ScrollView>
     {/* Keeps the clock and battery readable when the page scrolls under them */}
     {scrolled && <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: t.bg, opacity: 0.94 }} />}
