@@ -75,6 +75,10 @@ const config: ExpoConfig = {
   experiments: { typedRoutes: false },
   owner: "zappd",
   extra: { eas: { projectId: "7e92c868-f3a8-479f-9d57-e6f44a3a02c1" } },
+  // Live updates: app changes reach installed phones on their next launch, no rebuild needed.
+  // Bump `version` only when a change needs a new build (new native package or permission).
+  runtimeVersion: { policy: "appVersion" },
+  updates: { url: "https://u.expo.dev/7e92c868-f3a8-479f-9d57-e6f44a3a02c1", checkAutomatically: "ON_LOAD", fallbackToCacheTimeout: 0 },
 };
 
 export default config;

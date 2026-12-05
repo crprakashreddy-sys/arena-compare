@@ -1,0 +1,27 @@
+# Sends app changes straight to installed zingd apps (live update), every time code is pushed.
+# Needs one GitHub secret: EXPO_TOKEN (from expo.dev → Account settings → Access tokens).
+name: Live update
+on:
+  push:
+    branches: [zappd]
+  workflow_dispatch:
+concurrency: live-update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install packages (same set as the Mac)
+        run: |
+          npm install --no-audit --no-fund expo@^58
+          npx expo install $(cat deps.txt) -- --no-audit --no-fund || true
+          npx expo install react react-native typescript @types/react -- --no-audit --no-fund || true
+      - name: Publish live update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "EXPO_TOKEN secret not set yet, skipping."; exit 0; fi
+          npx -y eas-cli@latest update --channel preview --environment preview --platform ios \
+            --message "$(git log -1 --pretty=%s)" --non-interactive
