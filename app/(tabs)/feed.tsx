@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { prepPhoto } from "../../lib/prepPhoto";
 import { ActivityIndicator, Alert, Animated, AppState, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { CameraView, useCameraPermissions, useMicrophonePermissions, type CameraType } from "expo-camera";
 import { Gesture, GestureDetector, Directions } from "react-native-gesture-handler";
@@ -79,7 +80,7 @@ export default function ZingCamera() {
     }
     setUltra(false); setZoom((f - 1) / 9);
   };
-  const [lookIdx, setLookIdx] = useState(LOOKS.findIndex((l) => l.id === "zing"));
+  const [lookIdx, setLookIdx] = useState(LOOKS.findIndex((l) => l.id === "clean"));
   const [mode, setMode] = useState<"picture" | "video">("picture");
   const today = todaysChallenge();
   const [inChallenge, setInChallenge] = useState(false);
@@ -129,9 +130,9 @@ export default function ZingCamera() {
     if (!cam.current) return;
     if (facing === "front" && flash !== "off") { setWhiteout(true); await new Promise((r) => setTimeout(r, 180)); }
     try {
-      const pic = await cam.current.takePictureAsync({ quality: 0.92, skipProcessing: false });
+      const pic = await cam.current.takePictureAsync({ quality: 1, skipProcessing: false });
       setWhiteout(false);
-      if (pic?.uri) go(pic.uri, "photo");
+      if (pic?.uri) go(await prepPhoto(pic.uri, pic.width), "photo");
     } catch { setWhiteout(false); }
   };
   const withTimer = (fn: () => void) => {
@@ -166,7 +167,7 @@ export default function ZingCamera() {
   const pickFromLibrary = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images", "videos"], allowsEditing: true, videoMaxDuration: MAX_REC, quality: 0.92 });
     const a = res.assets?.[0];
-    if (!res.canceled && a) go(a.uri, a.type === "video" ? "video" : "photo");
+    if (!res.canceled && a) go(a.type === "video" ? a.uri : await prepPhoto(a.uri, a.width), a.type === "video" ? "video" : "photo");
   };
 
   // Keep the chosen look centred in the scrollable row under the shutter.

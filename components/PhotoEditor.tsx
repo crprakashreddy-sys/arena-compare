@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import {
-  Blur, Canvas, Circle, ColorMatrix, FractalNoise, Group, Image as SkImage, ImageFormat, RadialGradient, Rect,
+  Blur, Canvas, Circle, ColorMatrix, FilterMode, FractalNoise, MipmapMode, Group, Image as SkImage, ImageFormat, RadialGradient, Rect,
   RoundedRect, RuntimeShader, Text as SkText, drawAsImage, matchFont, useCanvasRef, useImage, vec,
 } from "@shopify/react-native-skia";
 import { Directions, Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -36,6 +36,8 @@ const fontTitle = matchFont({ fontFamily: family, fontSize: 40, fontWeight: "bol
 
 export type EditorHandle = { exportJpeg: () => Promise<string | null>; lookId: () => string };
 const EXPORT_W = 1440;
+// High-quality resampling when the photo is drawn smaller or larger than it is (no jagged, gritty skin).
+const SMOOTH = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
 
 type Props = {
   uri: string;
@@ -55,7 +57,7 @@ export default function PhotoEditor({ uri, status, chargerName, speedText, carMo
   const image = useImage(uri);
   const canvasRef = useCanvasRef();
 
-  const [lookId, setLookId] = useState(initialLook ?? "cinema");
+  const [lookId, setLookId] = useState(initialLook ?? "clean");
   const look = lookById(lookId);
   const [tools, setTools] = useState<CinemaTools>(toolsFor(look));
   const [mode, setMode] = useState<"looks" | "adjust" | "cinema" | "stickers" | "blur">("looks");
@@ -248,11 +250,11 @@ export default function PhotoEditor({ uri, status, chargerName, speedText, carMo
           <Group transform={k === 1 ? undefined : [{ scale: k }]}>
             {image && (
               <>
-                <SkImage image={image} x={fit.x} y={fit.y} width={fit.w} height={fit.h} fit="fill">
+                <SkImage image={image} x={fit.x} y={fit.y} width={fit.w} height={fit.h} fit="fill" sampling={SMOOTH}>
                   <Grade look={look} amount={amount} adj={adj} px={px} grain={grain * amount} />
                 </SkImage>
                 {bloom > 0 && (
-                  <SkImage image={image} x={fit.x} y={fit.y} width={fit.w} height={fit.h} fit="fill" opacity={bloom * amount} blendMode="screen">
+                  <SkImage image={image} x={fit.x} y={fit.y} width={fit.w} height={fit.h} fit="fill" sampling={SMOOTH} opacity={bloom * amount} blendMode="screen">
                     <ColorMatrix matrix={BLOOM_MATRIX} />
                     <Blur blur={16} />
                   </SkImage>
@@ -281,7 +283,7 @@ export default function PhotoEditor({ uri, status, chargerName, speedText, carMo
             )}
             {image && blurs.map((b, i) => (
               <Group key={`b${i}`} clip={{ rect: { x: b.x - 34, y: b.y - 34, width: 68, height: 68 }, rx: 34, ry: 34 }}>
-                <SkImage image={image} x={fit.x} y={fit.y} width={fit.w} height={fit.h} fit="fill">
+                <SkImage image={image} x={fit.x} y={fit.y} width={fit.w} height={fit.h} fit="fill" sampling={SMOOTH}>
                   <Blur blur={24} />
                 </SkImage>
               </Group>

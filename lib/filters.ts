@@ -70,14 +70,14 @@ const COOL: [number, number, number] = [0.44, 0.5, 0.62], VIOLET: [number, numbe
 const base = { tints: [] as Tint[], vignette: 0, grain: 0, bloom: 0, leak: false, letterbox: false };
 
 export const LOOKS: Look[] = [
-  { ...base, id: "original", name: "Original", grade: g({ clarity: 0, sharpen: 0, rolloff: 0 }), matrix: IDENTITY },
+  { ...base, id: "original", name: "Original", grade: g({ clarity: 0, sharpen: 0, rolloff: 0, smooth: 0 }), matrix: IDENTITY },
   // zingd's signature: punchy but true, lemon highs, inky blue shadows.
-  { ...base, id: "zing", name: "Zing", vignette: 0.3, grain: 0.06,
-    grade: g({ contrast: 1.06, curve: 0.35, vib: 0.5, sat: 1.06, highlights: -0.35, shadows: 0.25, splitAmt: 0.35, shadowTint: BLUE, highTint: LEMON, clarity: 0.35, sharpen: 0.45 }),
+  { ...base, id: "zing", name: "Zing", vignette: 0.2, grain: 0.03,
+    grade: g({ exposure: 0.05, contrast: 1.02, curve: 0.25, vib: 0.4, sat: 1.04, highlights: -0.35, shadows: 0.35, splitAmt: 0.3, shadowTint: BLUE, highTint: LEMON, clarity: 0.2, sharpen: 0.25, smooth: 0.5 }),
     matrix: chain(contrast(1.12), saturation(1.2)) },
   // iPhone-Pro clean: bright, crisp, honest colour.
   { ...base, id: "clean", name: "Clean", vignette: 0.12,
-    grade: g({ exposure: 0.08, curve: 0.25, vib: 0.45, highlights: -0.4, shadows: 0.35, clarity: 0.3, sharpen: 0.5, rolloff: 0.9 }),
+    grade: g({ exposure: 0.1, curve: 0.2, vib: 0.35, highlights: -0.4, shadows: 0.45, clarity: 0.12, sharpen: 0.2, rolloff: 0.9, smooth: 0.55 }),
     matrix: chain(contrast(1.05), saturation(1.12)) },
   // Kodak Portra 400: warm skin, soft pastel greens, creamy highlights, fine grain.
   { ...base, id: "portra", name: "Portra 400", vignette: 0.2, grain: 0.22,

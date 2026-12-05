@@ -30,6 +30,7 @@ uniform float halation;  // red glow around bright lights (CineStill) 0..1
 uniform float teal;      // greens and blues toward teal 0..1
 uniform float rolloff;   // filmic highlight shoulder 0..1
 uniform float px;        // pixel density (keeps radii the same at any export size)
+uniform float soften;    // skin softening 0..1 (edge-aware, keeps eyes, brows and beard crisp)
 
 float hash(float2 p) { p = fract(p * float2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
 float shoulder(float x, float t) { return x < t ? x : t + (1.0 - t) * (1.0 - exp(-(x - t) / (1.0 - t))); }
@@ -42,21 +43,27 @@ half4 main(float2 xy) {
 
   // Neighbourhood: a small ring for sharpening, a wide ring for clarity and halation.
   float r1 = 1.2 * px, r2 = 7.0 * px;
-  float nearL = 0.0, farL = 0.0; float3 farC = float3(0.0);
+  float nearL = 0.0, farL = 0.0; float3 farC = float3(0.0); float3 softC = float3(0.0);
   for (int i = 0; i < 8; i++) {
     float a = float(i) * 0.785398;
     float2 d = float2(cos(a), sin(a));
     nearL += dot(float3(image.eval(xy + d * r1).rgb), W);
+    softC += float3(image.eval(xy + d * r1 * 2.6).rgb);
     float3 f = float3(image.eval(xy + d * r2).rgb) + float3(image.eval(xy + d * r2 * 2.1).rgb);
     farC += f; farL += dot(f, W);
   }
-  nearL /= 8.0; farL /= 16.0; farC /= 16.0;
+  nearL /= 8.0; farL /= 16.0; farC /= 16.0; softC /= 8.0;
 
   // Skin: keep faces natural while everything else gets graded.
   float skin = smoothstep(0.02, 0.12, c.r - c.g) * smoothstep(0.0, 0.06, c.g - c.b) * (1.0 - smoothstep(0.32, 0.5, c.r - c.b));
 
-  // Detail: fine sharpening, then midtone clarity (the "expensive camera" look).
-  c += (l0 - nearL) * sharpen * 1.4;
+  // Skin softening (Snapchat-style): blend skin toward its smooth surroundings, but only where
+  // there's no real edge, so pores and blemishes soften while eyes, lips and beard stay sharp.
+  float edge = smoothstep(0.035, 0.11, abs(l0 - dot(softC, W)));
+  c = mix(c, softC, skin * soften * 0.75 * (1.0 - edge));
+
+  // Detail: fine sharpening (not on skin), then midtone clarity (the "expensive camera" look).
+  c += (l0 - nearL) * sharpen * 1.2 * (1.0 - skin * 0.85);
   float mid = 1.0 - abs(l0 * 2.0 - 1.0);
   c += (l0 - farL) * clarity * 1.6 * mid * (1.0 - skin * 0.6);
 
@@ -109,7 +116,7 @@ half4 main(float2 xy) {
     float2 g = floor(xy / max(px * 1.15, 0.5));
     float n = (hash(g) + hash(g + 17.31) - 1.0);
     float gl = clamp(dot(c, W), 0.0, 1.0);
-    c += n * grain * 0.11 * (0.35 + (1.0 - abs(gl * 2.0 - 1.0)) * 0.65);
+    c += n * grain * 0.11 * (0.35 + (1.0 - abs(gl * 2.0 - 1.0)) * 0.65) * (1.0 - skin * 0.7);
   }
 
   c = clamp(c, 0.0, 1.0);
@@ -126,12 +133,12 @@ export type Grade = {
   exposure: number; contrast: number; curve: number; highlights: number; shadows: number;
   temp: number; tint: number; sat: number; vib: number; fade: number; mono: number;
   splitAmt: number; shadowTint: [number, number, number]; highTint: [number, number, number];
-  clarity: number; sharpen: number; halation: number; teal: number; rolloff: number;
+  clarity: number; sharpen: number; halation: number; teal: number; rolloff: number; smooth?: number;
 };
 export const NEUTRAL: Grade = {
   exposure: 0, contrast: 1, curve: 0, highlights: 0, shadows: 0, temp: 0, tint: 0, sat: 1, vib: 0, fade: 0, mono: 0,
   splitAmt: 0, shadowTint: [0.5, 0.5, 0.5], highTint: [0.5, 0.5, 0.5],
-  clarity: 0.22, sharpen: 0.35, halation: 0, teal: 0, rolloff: 0.7,
+  clarity: 0.18, sharpen: 0.25, halation: 0, teal: 0, rolloff: 0.7, smooth: 0.45,
 };
 export const g = (p: Partial<Grade>): Grade => ({ ...NEUTRAL, ...p });
 
@@ -174,5 +181,6 @@ export function uniformsFor(look: Grade, adj: Adjust, amount: number, px = 1, gr
     teal: look.teal,
     rolloff: look.rolloff,
     px,
+    soften: (look.smooth ?? 0.45) * Math.min(1, amount + 0.2),
   };
 }
