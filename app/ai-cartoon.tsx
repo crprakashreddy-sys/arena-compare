@@ -16,6 +16,11 @@ import { successHaptic, tapHaptic, tickHaptic } from "../lib/motion";
  * Premium AI cartoon: upload a photo (you, your family, your EV) and it's redrawn as art,
  * faces and car kept exactly. 1 free, then packs from the App Store.
  */
+// Packs are sold only once App Store purchases are set up (RevenueCat key present).
+// Until then nothing in the app offers to sell anything, so App Review has nothing broken to find.
+const PACKS_ON = !!process.env.EXPO_PUBLIC_RC_IOS_KEY;
+const noMore = () => Alert.alert("That was your free AI cartoon", "More AI cartoons are coming soon. Meanwhile, try Cartoon my car and Make my cartoon, both free.");
+
 export default function AiCartoon() {
   const t = useTheme();
   const { width } = useWindowDimensions();
@@ -46,13 +51,13 @@ export default function AiCartoon() {
   const make = async () => {
     if (!session) return router.push("/login");
     if (!src) return;
-    if (credits === 0) return setShop(true);
+    if (credits === 0) return PACKS_ON ? setShop(true) : noMore();
     setBusy("make");
     try {
       const r = await makeAiCartoon(src, style);
       setOutPath(r.path); setCredits(r.credits); successHaptic();
     } catch (e: any) {
-      if (e instanceof NoCreditsError) { setCredits(0); setShop(true); }
+      if (e instanceof NoCreditsError) { setCredits(0); if (PACKS_ON) setShop(true); else noMore(); }
       else Alert.alert("Couldn't make it", e?.message ?? "Try again.");
     }
     setBusy(null);
@@ -87,7 +92,7 @@ export default function AiCartoon() {
       <Stack.Screen options={{
         title: "AI cartoon",
         headerRight: () => credits != null ? (
-          <Pressable onPress={() => setShop(true)} style={[s.credits, { backgroundColor: t.surface }]}>
+          <Pressable onPress={() => (PACKS_ON ? setShop(true) : undefined)} disabled={!PACKS_ON} style={[s.credits, { backgroundColor: t.surface }]}>
             <Text style={{ color: t.text, fontWeight: "900", fontSize: 13 }}>✨ {credits}</Text>
           </Pressable>
         ) : null,
@@ -156,7 +161,7 @@ export default function AiCartoon() {
         ) : (
           <Pressable onPress={make} disabled={!src || !!busy} style={[s.cta, !src && { opacity: 0.5 }]}>
             {busy === "make" ? <ActivityIndicator color={ON_CTA} /> : (
-              <Text style={s.ctaText}>{credits === 0 ? "Get more cartoons" : `✨ Make my cartoon${credits != null ? ` · ${credits} left` : ""}`}</Text>
+              <Text style={s.ctaText}>{credits === 0 ? (PACKS_ON ? "Get more cartoons" : "Free cartoon used") : `✨ Make my cartoon${credits != null ? ` · ${credits} left` : ""}`}</Text>
             )}
           </Pressable>
         )}
