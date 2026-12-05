@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from "react";
+import { LevelUp } from "../../components/LevelUp";
 import { RELEASE_NOTE } from "../../lib/release";
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -153,18 +154,22 @@ export default function You() {
       {/* Zing Score and badge progress */}
       <Pressable onPress={() => router.push("/leaderboard")} style={[styles.scoreCard, { backgroundColor: t.surface }]}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <IconTile name={prog.cur.icon} size={48} bg="#FCE38A" />
+          <View style={[styles.rankRing, { borderColor: prog.cur.color }]}>
+            <Text style={{ fontSize: 24 }}>{prog.cur.emoji}</Text>
+          </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: t.muted, fontSize: 12, fontWeight: "800", fontFamily: "SpaceGrotesk_700Bold", letterSpacing: 0.5 }}>ZING SCORE</Text>
+            <Text style={{ color: t.muted, fontSize: 12, fontWeight: "800", fontFamily: "SpaceGrotesk_700Bold", letterSpacing: 0.5 }}>
+              ZING SCORE · <Text style={{ color: prog.cur.color }}>{prog.cur.name.toUpperCase()}</Text>
+            </Text>
             <Text style={{ color: t.text, fontSize: 28, fontWeight: "900", fontFamily: "SpaceGrotesk_700Bold", letterSpacing: -0.5 }}>{points.toLocaleString("en-IN")}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={t.faint} />
         </View>
         <View style={[styles.bar, { backgroundColor: t.line }]}>
-          <View style={[styles.barFill, { width: `${Math.max(4, Math.round(prog.pct * 100))}%` }]} />
+          <View style={[styles.barFill, { width: `${Math.max(4, Math.round(prog.pct * 100))}%`, backgroundColor: prog.next?.color ?? prog.cur.color }]} />
         </View>
         <Text style={{ color: t.muted, fontSize: 12.5 }}>
-          {prog.next ? `${(prog.next.min - points).toLocaleString("en-IN")} points to ${prog.next.name}` : "Top badge. Legend status."}
+          {prog.next ? `${(prog.next.min - points).toLocaleString("en-IN")} points to ${prog.next.name} ${prog.next.emoji} · unlocks ${prog.next.perk.toLowerCase()}` : "Legend 👑 · the top rank on zingd"}
         </Text>
       </Pressable>
 
@@ -266,6 +271,7 @@ export default function You() {
         </Pressable>
       </View>
       <Text style={{ color: t.faint, fontSize: 11.5, textAlign: "center", marginTop: 18 }}>zingd · {RELEASE_NOTE}</Text>
+      <LevelUp points={points} name={profile.display_name ?? "there"} />
     </ScrollView>
     {/* Keeps the clock and battery readable when the page scrolls under them */}
     {scrolled && <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: t.bg, opacity: 0.94 }} />}
@@ -274,6 +280,7 @@ export default function You() {
 }
 
 const styles = StyleSheet.create({
+  rankRing: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, alignItems: "center", justifyContent: "center" },
   complete: { alignSelf: "stretch", marginHorizontal: 20, marginTop: 10, padding: 12, gap: 6, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.55)" },
   completeTrack: { height: 8, borderRadius: 4, backgroundColor: "rgba(26,26,26,0.12)", overflow: "hidden" },
   completeFill: { height: 8, borderRadius: 4, backgroundColor: "#1A1A1A" },

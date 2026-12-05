@@ -380,21 +380,44 @@ export async function fetchPoints(userId: string) {
   return (data?.points as number) ?? 0;
 }
 
-/** Badge from lifetime points. One on-site photo zing is about 120 to 145 points. */
+/** Ranks from lifetime Zing Score. One on-site photo zing is about 120 to 145 points. */
 export const BADGES = [
-  { min: 0, name: "New zinger", icon: "sprout" as const },
-  { min: 600, name: "Regular", icon: "bolt" as const },
-  { min: 3000, name: "Top zinger", icon: "flame" as const },
-  { min: 10000, name: "Charging legend", icon: "crown" as const },
+  { min: 0, name: "Spark", emoji: "✨", icon: "sprout" as const, color: "#9AA5B1", perk: "Your first zings light up the map" },
+  { min: 300, name: "Current", emoji: "🔌", icon: "bolt" as const, color: "#5EC4FF", perk: "Rank ring on your zings and profile" },
+  { min: 1000, name: "Volt", emoji: "⚡", icon: "bolt" as const, color: "#FCE38A", perk: "Gold camera looks and stickers" },
+  { min: 2500, name: "Surge", emoji: "🌊", icon: "flame" as const, color: "#FF9F45", perk: "Start your own club, 30 s zings" },
+  { min: 6000, name: "Lightning", emoji: "🌩️", icon: "flame" as const, color: "#C084FC", perk: "A free AI cartoon every month" },
+  { min: 12000, name: "Legend", emoji: "👑", icon: "crown" as const, color: "#E8C873", perk: "Early access and the Legend app icon" },
 ];
-export function badgeFor(points: number) {
-  return [...BADGES].reverse().find((b) => points >= b.min)!.name;
+export type Rank = (typeof BADGES)[number];
+export function rankFor(points: number): Rank {
+  return [...BADGES].reverse().find((b) => points >= b.min)!;
 }
-/** Current badge, the next one, and how far along the way (0–1). */
+export function badgeFor(points: number) {
+  return rankFor(points).name;
+}
+/** Current rank, the next one, and how far along the way (0–1). */
 export function badgeProgress(points: number) {
   const i = BADGES.findIndex((b, k) => points >= b.min && (k === BADGES.length - 1 || points < BADGES[k + 1].min));
   const cur = BADGES[i], next = BADGES[i + 1] ?? null;
   return { cur, next, pct: next ? (points - cur.min) / (next.min - cur.min) : 1 };
+}
+
+export type RankRow = { user_id: string; display_name: string; car_model: string | null; city: string | null; vehicle_verified: boolean; points: number; zings: number };
+/** All-time leaderboard (lifetime Zing Score), optionally for one city. */
+export async function fetchRankBoard(city?: string | null, limit = 30): Promise<RankRow[]> {
+  let q = supabase.from("rank_leaderboard").select("*").order("points", { ascending: false }).limit(limit);
+  if (city) q = q.ilike("city", city);
+  const { data, error } = await q;
+  if (error) return [];
+  return visible((data ?? []) as any[]) as RankRow[];
+}
+
+/** Whoever zinged this charger most in the last 30 days. */
+export async function fetchChargerMayor(chargerId: string): Promise<{ user_id: string; display_name: string; zings: number } | null> {
+  const { data, error } = await supabase.rpc("charger_mayor", { cid: chargerId });
+  if (error || !data?.length) return null;
+  return data[0];
 }
 
 /** Save a new profile photo or bio. */

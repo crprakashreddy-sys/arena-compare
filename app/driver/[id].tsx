@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { Image } from "expo-image";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import {
-  acceptRequest, badgeFor, connectionState, fetchConnectionCount, fetchPoints, fetchProfile, fetchUserStats, fetchUserZaps,
+  acceptRequest, badgeFor, rankFor, connectionState, fetchConnectionCount, fetchPoints, fetchProfile, fetchUserStats, fetchUserZaps,
   removeConnection, sendRequest,
 } from "../../lib/community";
 import { snapUrl } from "../../lib/supabase";
@@ -97,7 +97,7 @@ export default function DriverProfile() {
             </View>
           ))}
           <View style={{ flexDirection: "row", gap: 8, marginTop: 12, alignSelf: "stretch" }}>
-            {[[String(points), "Zing Score"], [String(conns), "Connections"], [badgeFor(points), "Badge"]].map(([v, l]) => (
+            {[[String(points), "Zing Score"], [String(conns), "Connections"], [`${rankFor(points).emoji} ${badgeFor(points)}`, "Rank"]].map(([v, l]) => (
               <View key={l} style={[styles.stat, { backgroundColor: t.surface }]}>
                 <Text style={{ color: t.text, fontWeight: "800", fontFamily: "SpaceGrotesk_700Bold", fontSize: v.length > 6 ? 14 : 20 }} numberOfLines={1}>{v}</Text>
                 <Text style={{ color: t.muted, fontSize: 12 }}>{l}</Text>

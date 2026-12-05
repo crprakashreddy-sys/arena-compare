@@ -7,7 +7,7 @@ import { Ionicons } from "../../components/SFIcon";
 import { getCharger, speedLabel } from "../../lib/chargers";
 import {
   FACILITIES, NEGATIVE_TAGS, addFoodTip, fetchFacilities, fetchIssues, fetchFoodTips, fetchLiveStatus, fetchRating, fetchReviews,
-  fetchSnaps, fetchTopTags, toggleHelpful,
+  fetchSnaps, fetchTopTags, toggleHelpful, fetchChargerMayor,
 } from "../../lib/community";
 import { nearbyFood, FOOD_LABEL } from "../../lib/places";
 import { networkById } from "../../lib/networks";
@@ -38,6 +38,7 @@ export default function ChargerPage() {
   const chargerId = decodeURIComponent(String(id));
 
   const [c, setC] = useState<Charger | null>(null);
+  const [mayor, setMayor] = useState<{ user_id: string; display_name: string; zings: number } | null>(null);
   const [live, setLive] = useState<LiveStatus | undefined>();
   const [rating, setRating] = useState({ avg: 0, count: 0 });
   const [tags, setTags] = useState<{ tag: string; n: number }[]>([]);
@@ -61,6 +62,7 @@ export default function ChargerPage() {
     ]);
     setLive(l[chargerId]); setRating(r); setTags(tg); setReviews(rv); setZaps(z); setFacilities(f); setTips(tp);
     fetchIssues(chargerId).then(setIssues);
+    fetchChargerMayor(chargerId).then(setMayor).catch(() => {});
   }, [chargerId]);
 
   useEffect(() => {
@@ -147,6 +149,14 @@ export default function ChargerPage() {
           )}
 
           <StatusBanner live={live} />
+          {mayor && (
+            <Pressable onPress={() => router.push(`/driver/${mayor.user_id}`)} style={[styles.mayor, { backgroundColor: t.surface }]}>
+              <Text style={{ fontSize: 18 }}>👑</Text>
+              <Text style={{ color: t.text, flex: 1 }} numberOfLines={1}>
+                <Text style={{ fontWeight: "800" }}>{mayor.display_name}</Text> is the mayor here · {mayor.zings} zing{mayor.zings === 1 ? "" : "s"} this month
+              </Text>
+            </Pressable>
+          )}
 
           <VehicleFit charger={c} />
 
@@ -309,6 +319,7 @@ export default function ChargerPage() {
 }
 
 const styles = StyleSheet.create({
+  mayor: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14 },
   toast: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 12 },
   action: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 46, borderRadius: 12 },
   zapTile: { width: 92, height: 124, borderRadius: 14, overflow: "hidden", backgroundColor: "#1A1A1A" },
