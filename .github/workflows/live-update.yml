@@ -5,6 +5,12 @@ on:
   push:
     branches: [zappd]
   workflow_dispatch:
+    inputs:
+      channel:
+        description: "preview = your test phone, production = everyone on the App Store"
+        default: preview
+        type: choice
+        options: [preview, production]
 concurrency: live-update
 jobs:
   update:
@@ -23,5 +29,6 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then echo "EXPO_TOKEN secret not set yet, skipping."; exit 0; fi
-          npx -y eas-cli@latest update --channel preview --environment preview --platform ios \
+          CH="${{ inputs.channel || 'preview' }}"
+          npx -y eas-cli@latest update --channel "$CH" --environment "$CH" --platform ios \
             --message "$(git log -1 --pretty=%s)" --non-interactive
