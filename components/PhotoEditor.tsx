@@ -57,7 +57,7 @@ export default function PhotoEditor({ uri, status, chargerName, speedText, carMo
   const image = useImage(uri);
   const canvasRef = useCanvasRef();
 
-  const [lookId, setLookId] = useState(initialLook ?? "clean");
+  const [lookId, setLookId] = useState(initialLook ?? "original");
   const look = lookById(lookId);
   const [tools, setTools] = useState<CinemaTools>(toolsFor(look));
   const [mode, setMode] = useState<"looks" | "adjust" | "cinema" | "stickers" | "blur">("looks");

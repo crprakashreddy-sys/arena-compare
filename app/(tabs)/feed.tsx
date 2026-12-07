@@ -59,8 +59,17 @@ export default function ZingCamera() {
     ?? findLens(/./, /ultra|tele|front|dual|triple/i);
   const canUltra = facing === "back" && (!!ULTRA || Platform.OS === "ios");
   // Ask the camera which lenses this iPhone has (the change event alone doesn't always fire).
+  // Ask for the camera's full photo resolution (the default can be a smaller video-sized frame,
+  // which is what makes text and fine detail look soft).
+  const [picSize, setPicSize] = useState<string | undefined>(undefined);
   const readLenses = useCallback(async () => {
     try { const l: any[] | undefined = await cam.current?.getAvailableLensesAsync(); if (l?.length) setLenses(l); } catch {}
+    try {
+      const sizes: string[] = (await cam.current?.getAvailablePictureSizesAsync()) ?? [];
+      const px = (x: string) => { const m = x.match(/(\d+)x(\d+)/); return m ? +m[1] * +m[2] : 0; };
+      const best = sizes.includes("Photo") ? "Photo" : [...sizes].sort((a, b) => px(b) - px(a))[0];
+      if (best) setPicSize(best);
+    } catch {}
   }, []);
   useEffect(() => { const id = setTimeout(readLenses, 600); return () => clearTimeout(id); }, [facing, readLenses]);
   const onUltra = canUltra && ultra;
@@ -80,7 +89,7 @@ export default function ZingCamera() {
     }
     setUltra(false); setZoom((f - 1) / 9);
   };
-  const [lookIdx, setLookIdx] = useState(LOOKS.findIndex((l) => l.id === "clean"));
+  const [lookIdx, setLookIdx] = useState(LOOKS.findIndex((l) => l.id === "original"));
   const [mode, setMode] = useState<"picture" | "video">("picture");
   const today = todaysChallenge();
   const [inChallenge, setInChallenge] = useState(false);
@@ -229,6 +238,7 @@ export default function ZingCamera() {
               selectedLens={facing === "back" ? (onUltra ? ULTRA : WIDE) : undefined}
               onAvailableLensesChanged={(e: any) => { if (e?.lenses?.length) setLenses(e.lenses); }}
               onCameraReady={readLenses}
+              pictureSize={picSize}
               flash={facing === "back" ? flash : "off"} enableTorch={facing === "back" && flash === "on" && recording} mirror={facing === "front"} />
           )}
           <VideoLook look={look.id} width={W} height={H} />
