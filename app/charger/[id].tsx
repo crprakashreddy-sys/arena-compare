@@ -308,6 +308,7 @@ export default function ChargerPage() {
           ))}
           <Text style={{ color: t.faint, fontSize: 11 }}>Places from OpenStreetMap. Distances are straight-line ({fmtDistance(700)} radius).</Text>
         </Section>
+        {c.source === "osm" && <Text style={{ color: t.faint, fontSize: 11, paddingHorizontal: 16 }}>Charger details © OpenStreetMap contributors.</Text>}
       </ScrollView>
 
       {viewer !== null && (

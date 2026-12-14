@@ -12,7 +12,7 @@ export type Charger = {
   connectors?: string[];
   guns?: { type: string; kw: number | null }[];  // each connector and its power, when known
   speed: Speed;
-  source: "ocm" | "seed" | "community";
+  source: "ocm" | "osm" | "seed" | "community";
 };
 
 export type Profile = {
@@ -88,6 +88,8 @@ export type FoodPlace = {
   lat: number;
   lng: number;
   distanceM: number;
+  veg?: "only" | "yes";          // OpenStreetMap diet:vegetarian, when mapped
+  hours?: string;                // opening_hours, when mapped
 };
 
 export type FoodTip = {

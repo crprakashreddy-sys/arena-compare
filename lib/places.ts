@@ -25,6 +25,8 @@ export async function nearbyFood(lat: number, lng: number, radiusM = 700): Promi
           lat: pLat,
           lng: pLng,
           distanceM: distanceM(lat, lng, pLat, pLng),
+          veg: e.tags?.["diet:vegetarian"] === "only" ? "only" : e.tags?.["diet:vegetarian"] === "yes" ? "yes" : undefined,
+          hours: e.tags?.opening_hours,
         } as FoodPlace;
       })
       .filter(Boolean)

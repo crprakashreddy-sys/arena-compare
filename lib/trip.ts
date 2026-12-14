@@ -1,4 +1,5 @@
 import { fetchChargersAlong, isFast } from "./chargers";
+import { fetchLiveStatus } from "./community";
 import { distanceM } from "./geo";
 import { chargeMinutes, fitFor, usablePowerKW, type Model } from "./vehicles";
 import type { Charger, LiveStatus } from "./types";
@@ -19,6 +20,9 @@ export type Stop = {
   leavePct: number;
   chargeMin: number;
   powerKW: number;
+  arriveMin: number;   // minutes after leaving home
+  leaveMin: number;
+  backup?: Charger;    // nearby alternative if this one is busy or down
 };
 
 export type Plan = {
@@ -28,6 +32,8 @@ export type Plan = {
   chargeMin: number;
   ok: boolean;
   problem?: string;
+  totalMin: number;    // door to door, driving + charging
+  checked: number;     // chargers looked at along the route
 };
 
 export async function getRoute(from: { lat: number; lng: number }, to: { lat: number; lng: number }): Promise<Route> {
@@ -43,6 +49,16 @@ export async function getRoute(from: { lat: number; lng: number }, to: { lat: nu
     cum.push(cum[i - 1] + distanceM(coords[i - 1].latitude, coords[i - 1].longitude, coords[i].latitude, coords[i].longitude) / 1000);
   }
   return { coords, km: r.distance / 1000, minutes: r.duration / 60, cum };
+}
+
+/** About one route point every `km`, for OpenStreetMap's "around the route" search. */
+function thinPoints(route: Route, km: number) {
+  const out: { lat: number; lng: number }[] = [];
+  let last = -Infinity;
+  route.coords.forEach((c, i) => {
+    if (route.cum[i] - last >= km || i === route.coords.length - 1) { out.push({ lat: c.latitude, lng: c.longitude }); last = route.cum[i]; }
+  });
+  return out.slice(0, 160);
 }
 
 /** Google encoded polyline (precision 5), thinned to about one point per 2 km. */
@@ -86,6 +102,8 @@ export async function planTrip(opts: {
   reservePct?: number;       // never plan below this
   chargeToPct?: number;      // charge up to this at each stop
   live?: Record<string, LiveStatus>;
+  avoidNetworks?: string[];  // network ids to skip
+  preferNetworks?: string[]; // network ids to favour
 }): Promise<Plan> {
   const { vehicle: v, startPct } = opts;
   const reserve = (opts.reservePct ?? 15) / 100;
@@ -95,18 +113,29 @@ export async function planTrip(opts: {
   // Highway driving uses more energy than the city range figure suggests.
   const rangeKm = v.rangeKm * 0.88;
 
-  const finish = (stops: Stop[], soc: number, at: number, ok = true, problem?: string): Plan => ({
-    route, stops, ok, problem,
-    arrivePct: Math.round((soc - (route.km - at) / rangeKm) * 100),
-    chargeMin: stops.reduce((a, s) => a + s.chargeMin, 0),
-  });
+  const driveMin = (km: number) => (km / Math.max(1, route.km)) * route.minutes;
+  let checked = 0;
+  const finish = (stops: Stop[], soc: number, at: number, ok = true, problem?: string): Plan => {
+    const chargeMin = stops.reduce((a, s) => a + s.chargeMin, 0);
+    const last = stops[stops.length - 1];
+    return {
+      route, stops, ok, problem, chargeMin, checked,
+      arrivePct: Math.round((soc - (route.km - at) / rangeKm) * 100),
+      totalMin: Math.round(last ? last.leaveMin + driveMin(route.km - last.atKm) + last.detourKm * 2 : route.minutes),
+    };
+  };
 
   let soc = startPct / 100;
   if ((soc - reserve) * rangeKm >= route.km) return finish([], soc, 0);
 
-  const chargers = (await fetchChargersAlong(encodePolyline(route), v.kind === "car" ? 5 : 3))
+  const all = await fetchChargersAlong(encodePolyline(route), v.kind === "car" ? 5 : 3, thinPoints(route, 8));
+  checked = all.length;
+  const live = opts.live ?? await fetchLiveStatus(all.map((c) => c.id)).catch(() => ({} as Record<string, LiveStatus>));
+  const avoid = new Set(opts.avoidNetworks ?? []), prefer = new Set(opts.preferNetworks ?? []);
+  const chargers = all
     .filter((c) => fitFor(c, v) !== "no")
-    .filter((c) => opts.live?.[c.id]?.status !== "broken")
+    .filter((c) => !avoid.has(c.network))
+    .filter((c) => live[c.id]?.status !== "broken")
     .map((c) => ({ c, ...locate(route, c) }))
     .filter((x) => x.detourKm <= 5)
     .sort((a, b) => a.atKm - b.atKm);
@@ -126,22 +155,31 @@ export async function planTrip(opts: {
     }
     const score = (x: typeof inRange[number]) => {
       const kw = usablePowerKW(x.c, v);
-      const live = opts.live?.[x.c.id]?.status;
-      return x.atKm / route.km * 100 + Math.min(kw, 120) / 2 + (isFast(x.c) ? 20 : 0) + (live === "working" ? 15 : 0) - x.detourKm * 4;
+      const st = live[x.c.id]?.status;
+      return x.atKm / route.km * 100 + Math.min(kw, 120) / 2 + (isFast(x.c) ? 20 : 0) + (st === "working" ? 15 : 0)
+        + (prefer.has(x.c.network) ? 25 : 0) - x.detourKm * 4;
     };
     const pick = inRange.reduce((a, b) => (score(b) > score(a) ? b : a));
+    const alts = inRange.filter((x) => x.c.id !== pick.c.id && Math.abs(x.atKm - pick.atKm) <= 40 && distanceM(x.c.lat, x.c.lng, pick.c.lat, pick.c.lng) > 300);
+    const backup = alts.length ? alts.reduce((a, b) => (score(b) > score(a) ? b : a)).c : undefined;
 
     const arrive = soc - (pick.atKm - at + pick.detourKm) / rangeKm;
     const needToFinish = reserve + (route.km - pick.atKm + pick.detourKm) / rangeKm;
     // Charge to the target, or just enough to finish with the reserve if that's less.
     const leaveCapped = Math.min(1, Math.max(arrive, Math.min(target, needToFinish + 0.05)));
+    const prev = stops[stops.length - 1];
+    const arriveMin = Math.round((prev ? prev.leaveMin + prev.detourKm * 2 : 0) + driveMin(pick.atKm - at) + pick.detourKm * 2);
+    const chargeMin = chargeMinutes(pick.c, v, arrive, leaveCapped);
     stops.push({
+      arriveMin,
+      leaveMin: arriveMin + chargeMin,
+      backup,
       charger: pick.c,
       atKm: pick.atKm,
       detourKm: pick.detourKm,
       arrivePct: Math.round(arrive * 100),
       leavePct: Math.round(leaveCapped * 100),
-      chargeMin: chargeMinutes(pick.c, v, arrive, leaveCapped),
+      chargeMin,
       powerKW: usablePowerKW(pick.c, v),
     });
     soc = leaveCapped - pick.detourKm / rangeKm;
